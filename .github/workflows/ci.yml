@@ -1,0 +1,203 @@
+name: Validation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: validation-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17.6-alpine3.22
+        env:
+          POSTGRES_DB: zentrapi_test
+          POSTGRES_USER: zentrapi
+          POSTGRES_PASSWORD: local-ci-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U zentrapi -d zentrapi_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+      redis:
+        image: redis:8.2.3-alpine3.22
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      ZENTRAPI_ENVIRONMENT: test
+      ZENTRAPI_DATABASE_URL: postgresql+psycopg://zentrapi:local-ci-password@127.0.0.1:5432/zentrapi_test
+      ZENTRAPI_REDIS_URL: redis://127.0.0.1:6379/0
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install uv
+        run: python -m pip install uv==0.12.20
+      - name: Install backend dependencies
+        working-directory: backend
+        run: uv sync --frozen --all-groups
+      - name: Check formatting and lint
+        working-directory: backend
+        run: |
+          uv run ruff format --check .
+          uv run ruff check .
+      - name: Check types
+        working-directory: backend
+        run: uv run mypy src
+      - name: Run tests
+        working-directory: backend
+        run: uv run pytest --cov=zentrapi --cov-report=term-missing
+      - name: Verify migrations from an empty database
+        working-directory: backend
+        run: |
+          uv run alembic upgrade head
+          uv run alembic check
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      - name: Enable pnpm
+        run: corepack enable
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+      - name: Check formatting
+        working-directory: frontend
+        run: pnpm format:check
+      - name: Check lint and types
+        working-directory: frontend
+        run: |
+          pnpm lint
+          pnpm typecheck
+      - name: Run unit tests
+        working-directory: frontend
+        run: pnpm test:run
+      - name: Build production assets
+        working-directory: frontend
+        run: pnpm build
+
+  browser:
+    name: Browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      - name: Enable pnpm
+        run: corepack enable
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        working-directory: frontend
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Run browser tests
+        working-directory: frontend
+        run: pnpm test:e2e
+
+  public-safety:
+    name: Public repository safety
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Run repository audit
+        run: ./scripts/public-audit.sh
+      - name: Scan tracked content and history
+        run: >-
+          docker run --rm
+          --volume "$PWD:/repo"
+          ghcr.io/gitleaks/gitleaks:v8.30.0
+          detect --source=/repo --redact --no-banner
+
+  dependency-policy:
+    name: Dependencies and Compose
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      - name: Enable pnpm
+        run: corepack enable
+      - name: Install audit tools
+        run: python -m pip install uv==0.12.20 pip-audit==2.9.0
+      - name: Audit Python dependencies
+        working-directory: backend
+        run: |
+          uv export --frozen --no-dev --no-emit-project --output-file ../requirements-audit.txt
+          pip-audit --requirement ../requirements-audit.txt
+      - name: Audit frontend dependencies
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm audit --audit-level high
+      - name: Validate Compose policy
+        run: |
+          make bootstrap
+          ./scripts/validate-compose.sh
+
+  container-smoke:
+    name: Container smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      - name: Enable pnpm
+        run: corepack enable
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        working-directory: frontend
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Exercise the complete stack
+        run: make integration-check

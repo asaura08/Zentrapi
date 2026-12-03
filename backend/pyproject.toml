@@ -1,0 +1,76 @@
+[project]
+name = "zentrapi"
+version = "1.0.0"
+description = "Multi-tenant entitlement and license control plane"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "alembic>=1.14,<2",
+  "anyio>=4.14.2,<5",
+  "argon2-cffi>=23.1,<26",
+  "cryptography>=50.0.2,<52",
+  "email-validator>=2.2,<3",
+  "fastapi>=0.165,<1",
+  "httpx>=0.28,<0.29",
+  "psycopg[binary]>=3.2,<4",
+  "pydantic-settings>=2.7,<3",
+  "pyjwt[crypto]>=2.10,<3",
+  "python-multipart>=0.0.20,<1",
+  "redis>=5.2,<8",
+  "sqlalchemy>=2.0.36,<2.1",
+  "sqlmodel>=0.0.22,<0.1",
+  "stripe>=11,<15",
+  "structlog>=24.4,<27",
+  "uvicorn[standard]>=0.34,<1",
+]
+
+[dependency-groups]
+dev = [
+  "mypy>=1.14,<2",
+  "pytest>=8.3,<10",
+  "pytest-asyncio>=0.25,<2",
+  "pytest-cov>=6,<8",
+  "ruff>=0.9,<1",
+]
+
+[project.scripts]
+zentrapi-seed = "zentrapi.seed:main"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/zentrapi"]
+
+[tool.pytest.ini_options]
+addopts = "-q --strict-markers --strict-config"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+markers = [
+  "postgres: requires PostgreSQL semantics",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["zentrapi"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 85
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "C4", "SIM", "T20"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["stripe.*"]
+ignore_missing_imports = true

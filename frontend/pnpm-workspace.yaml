@@ -1,0 +1,7 @@
+allowBuilds:
+  esbuild: true
+  vue-demi: true
+overrides:
+  editorconfig>minimatch: 11.0.10
+  js-beautify>glob: 14.0.6
+verifyDepsBeforeRun: false

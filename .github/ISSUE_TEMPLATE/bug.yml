@@ -1,0 +1,45 @@
+name: Bug report
+description: Report a reproducible defect in the public edition.
+title: "[Bug]: "
+labels: [bug, triage]
+body:
+  - type: markdown
+    attributes:
+      value: Do not include credentials, personal data, customer data, or vulnerability details in a public issue.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Preflight
+      options:
+        - label: I searched existing issues for this behavior.
+          required: true
+        - label: This report does not disclose a security vulnerability.
+          required: true
+        - label: I reproduced the issue with the synthetic local demo.
+          required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Observed behavior
+      description: Explain what happened and include a minimal reproduction.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the operating system, Docker version, browser, and relevant commit.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized diagnostics
+      description: Remove secrets, tokens, email addresses, and private identifiers before pasting logs.
+      render: text

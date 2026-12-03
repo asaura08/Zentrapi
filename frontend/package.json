@@ -1,0 +1,51 @@
+{
+  "name": "zentrapi-console",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit -p tsconfig.app.json && vite build",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint . --max-warnings=0",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.app.json",
+    "test": "vitest",
+    "test:run": "vitest run",
+    "test:e2e": "playwright test",
+    "test:e2e:live": "playwright test e2e/live-stack.spec.ts",
+    "capture:readme": "node scripts/capture-readme.mjs",
+    "api:check": "node scripts/check-api-contract.mjs"
+  },
+  "dependencies": {
+    "@tanstack/vue-query": "^5.90.0",
+    "lucide-vue-next": "^0.554.0",
+    "pinia": "^3.0.0",
+    "vue": "^3.5.0",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@playwright/test": "^1.56.0",
+    "@tsconfig/node22": "^22.0.2",
+    "@types/node": "^24.0.0",
+    "@vitejs/plugin-vue": "^6.0.0",
+    "@vue/test-utils": "^2.4.6",
+    "@vue/tsconfig": "^0.8.1",
+    "eslint": "^9.39.1",
+    "eslint-config-prettier": "10.1.9",
+    "eslint-plugin-vue": "^10.6.1",
+    "jsdom": "^27.0.0",
+    "prettier": "3.10.1",
+    "typescript": "~5.9.0",
+    "typescript-eslint": "^8.48.0",
+    "vite": "^7.2.0",
+    "vitest": "^4.0.0",
+    "vue-tsc": "^3.1.0"
+  },
+  "packageManager": "pnpm@12.23.0"
+}

@@ -1,0 +1,158 @@
+{
+  "session": {
+    "access_token": "demo-access-token",
+    "token_type": "bearer",
+    "expires_in": 900,
+    "user": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "email": "avery@northstar.example",
+      "is_platform_admin": true
+    },
+    "organizations": [
+      {
+        "id": "00000000-0000-4000-8000-000000000010",
+        "name": "Northstar Systems",
+        "slug": "northstar-systems",
+        "status": "active",
+        "role": "tenant_admin"
+      }
+    ],
+    "active_organization_id": "00000000-0000-4000-8000-000000000010",
+    "capabilities": [
+      "organization:read",
+      "member:read",
+      "member:manage",
+      "catalog:read",
+      "license:read",
+      "license:manage",
+      "activation:read",
+      "activation:manage",
+      "billing:read",
+      "billing:manage",
+      "audit:read"
+    ]
+  },
+  "overview": {
+    "organizations": 2,
+    "members": 8,
+    "active_licenses": 14,
+    "device_slots_used": 31,
+    "device_slots_total": 48,
+    "subscription_status": "active",
+    "recent_audit_events": [
+      {
+        "id": "evt-1",
+        "organization_id": "00000000-0000-4000-8000-000000000010",
+        "actor_user_id": "00000000-0000-4000-8000-000000000001",
+        "action": "license.created",
+        "resource_type": "license",
+        "resource_id": "lic-1",
+        "outcome": "success",
+        "details": {},
+        "created_at": "2026-12-03T11:42:00Z"
+      },
+      {
+        "id": "evt-2",
+        "organization_id": "00000000-0000-4000-8000-000000000010",
+        "actor_user_id": null,
+        "action": "billing.subscription_updated",
+        "resource_type": "subscription",
+        "resource_id": "sub-1",
+        "outcome": "success",
+        "details": {},
+        "created_at": "2026-12-03T09:18:00Z"
+      }
+    ]
+  },
+  "products": [
+    {
+      "id": "00000000-0000-4000-8000-000000000101",
+      "slug": "northstar-desktop",
+      "name": "Northstar Desktop",
+      "audience": "desktop",
+      "is_active": true
+    }
+  ],
+  "plans": [
+    {
+      "id": "00000000-0000-4000-8000-000000000201",
+      "product_id": "00000000-0000-4000-8000-000000000101",
+      "slug": "business",
+      "name": "Business",
+      "stripe_price_id": null,
+      "entitlements": { "offline_days": 14, "priority_updates": true },
+      "max_devices": 10,
+      "is_active": true
+    }
+  ],
+  "licenses": [
+    {
+      "id": "00000000-0000-4000-8000-000000000301",
+      "organization_id": "00000000-0000-4000-8000-000000000010",
+      "product_id": "00000000-0000-4000-8000-000000000101",
+      "product_name": "Northstar Desktop",
+      "plan_id": "00000000-0000-4000-8000-000000000201",
+      "plan_name": "Business",
+      "subscription_id": "00000000-0000-4000-8000-000000000401",
+      "label": "Engineering workstations",
+      "status": "active",
+      "max_devices": 10,
+      "devices_used": 8,
+      "revision": 4,
+      "expires_at": "2027-12-03T00:00:00Z",
+      "created_at": "2026-05-04T08:30:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000302",
+      "organization_id": "00000000-0000-4000-8000-000000000010",
+      "product_id": "00000000-0000-4000-8000-000000000101",
+      "product_name": "Northstar Desktop",
+      "plan_id": null,
+      "plan_name": null,
+      "subscription_id": null,
+      "label": "Incident response lab",
+      "status": "active",
+      "max_devices": 5,
+      "devices_used": 3,
+      "revision": 2,
+      "expires_at": null,
+      "created_at": "2026-09-12T14:10:00Z"
+    }
+  ],
+  "activations": [
+    {
+      "id": "00000000-0000-4000-8000-000000000501",
+      "license_id": "00000000-0000-4000-8000-000000000301",
+      "label": "Engineering laptop 07",
+      "device_key_hash": "demo-fingerprint-engineering-07",
+      "status": "active",
+      "first_seen_at": "2026-10-12T08:18:00Z",
+      "last_seen_at": "2026-12-03T13:42:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000502",
+      "license_id": "00000000-0000-4000-8000-000000000301",
+      "label": "Build station 03",
+      "device_key_hash": "demo-fingerprint-build-station-03",
+      "status": "active",
+      "first_seen_at": "2026-07-26T16:05:00Z",
+      "last_seen_at": "2026-12-03T12:56:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000503",
+      "license_id": "00000000-0000-4000-8000-000000000301",
+      "label": "Security lab 02",
+      "device_key_hash": "demo-fingerprint-security-lab-02",
+      "status": "active",
+      "first_seen_at": "2026-11-08T10:27:00Z",
+      "last_seen_at": "2026-12-03T11:21:00Z"
+    }
+  ],
+  "subscription": {
+    "id": "00000000-0000-4000-8000-000000000401",
+    "plan_id": "00000000-0000-4000-8000-000000000201",
+    "status": "active",
+    "current_period_start": "2026-11-18T00:00:00Z",
+    "current_period_end": "2026-12-18T00:00:00Z"
+  }
+}

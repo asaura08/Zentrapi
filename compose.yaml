@@ -1,0 +1,237 @@
+name: ${COMPOSE_PROJECT_NAME:-zentrapi}
+
+x-api-environment: &api-environment
+  ZENTRAPI_ENVIRONMENT: local
+  ZENTRAPI_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-zentrapi}:${POSTGRES_PASSWORD:?Run make bootstrap first}@postgres:5432/${POSTGRES_DB:-zentrapi}
+  ZENTRAPI_REDIS_URL: redis://redis:6379/0
+  ZENTRAPI_FRONTEND_ORIGIN: http://${ZENTRAPI_BIND_ADDRESS:-127.0.0.1}:${ZENTRAPI_GATEWAY_PORT:-8080}
+  ZENTRAPI_TRUSTED_PROXY_IPS: '["172.16.0.0/12"]'
+  ZENTRAPI_AUTH_PRIVATE_KEY_FILE: /run/zentrapi-keys/auth-private.pem
+  ZENTRAPI_AUTH_PUBLIC_KEY_FILE: /run/zentrapi-keys/auth-public.pem
+  ZENTRAPI_LICENSE_PRIVATE_KEY_FILE: /run/zentrapi-keys/license-private.pem
+  ZENTRAPI_LICENSE_PUBLIC_KEY_FILE: /run/zentrapi-keys/license-public.pem
+  ZENTRAPI_BOOTSTRAP_ADMIN_EMAIL: ${ZENTRAPI_BOOTSTRAP_ADMIN_EMAIL:-owner@northstar.example}
+  ZENTRAPI_BOOTSTRAP_ADMIN_PASSWORD: ${ZENTRAPI_BOOTSTRAP_ADMIN_PASSWORD:?Run make bootstrap first}
+  ZENTRAPI_BILLING_PROVIDER: ${ZENTRAPI_BILLING_PROVIDER:-fixture}
+  ZENTRAPI_FIXTURE_WEBHOOK_SECRET: ${ZENTRAPI_FIXTURE_WEBHOOK_SECRET:?Run make bootstrap first}
+  ZENTRAPI_STRIPE_SECRET_KEY: ${ZENTRAPI_STRIPE_SECRET_KEY:-}
+  ZENTRAPI_STRIPE_WEBHOOK_SECRET: ${ZENTRAPI_STRIPE_WEBHOOK_SECRET:-}
+  ZENTRAPI_SMTP_HOST: ${ZENTRAPI_SMTP_HOST:-mailpit}
+  ZENTRAPI_SMTP_PORT: ${ZENTRAPI_SMTP_PORT:-1025}
+  ZENTRAPI_SMTP_USERNAME: ${ZENTRAPI_SMTP_USERNAME:-}
+  ZENTRAPI_SMTP_PASSWORD: ${ZENTRAPI_SMTP_PASSWORD:-}
+  ZENTRAPI_SMTP_STARTTLS: ${ZENTRAPI_SMTP_STARTTLS:-false}
+  ZENTRAPI_SMTP_USE_TLS: ${ZENTRAPI_SMTP_USE_TLS:-false}
+  ZENTRAPI_SMTP_TIMEOUT_SECONDS: ${ZENTRAPI_SMTP_TIMEOUT_SECONDS:-10}
+  ZENTRAPI_EMAIL_FROM: ${ZENTRAPI_EMAIL_FROM:-no-reply@northstar.example}
+
+x-api-service: &api-service
+  image: zentrapi-api:local
+  build:
+    context: ./backend
+  environment: *api-environment
+  volumes:
+    - runtime-keys:/run/zentrapi-keys:ro
+  networks:
+    - application
+    - data
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp
+  restart: "no"
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  key-init:
+    image: zentrapi-api:local
+    build:
+      context: ./backend
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-eu", "-c"]
+    command:
+      - |
+        mkdir -p /destination
+        chown 0:0 /destination
+        chmod 0700 /destination
+        rm -f /destination/auth-private.pem /destination/auth-public.pem
+        rm -f /destination/license-private.pem /destination/license-public.pem
+        tar --no-same-owner --no-same-permissions -C /destination -xf -
+        chmod 0400 /destination/auth-private.pem /destination/license-private.pem
+        chmod 0444 /destination/auth-public.pem /destination/license-public.pem
+        chown 10001:10001 /destination/*.pem
+        chmod 0500 /destination
+        chown 10001:10001 /destination
+    volumes:
+      - runtime-keys:/destination
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+
+  postgres:
+    image: postgres:17.6-alpine3.22
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-zentrapi}
+      POSTGRES_USER: ${POSTGRES_USER:-zentrapi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run make bootstrap first}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  redis:
+    image: redis:8.2.3-alpine3.22
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
+    volumes:
+      - redis-data:/data
+    networks:
+      - data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.27.8
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: "500"
+    volumes:
+      - mailpit-data:/data
+    networks:
+      - application
+    ports:
+      - "${ZENTRAPI_BIND_ADDRESS:-127.0.0.1}:${ZENTRAPI_MAILPIT_PORT:-8025}:8025"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *api-service
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  seed:
+    <<: *api-service
+    command: ["zentrapi-seed"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  backend:
+    <<: *api-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=2)
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  frontend:
+    image: zentrapi-frontend:local
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: /api/v1
+    networks:
+      - application
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+    init: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  gateway:
+    image: nginxinc/nginx-unprivileged:1.28.0-alpine3.21
+    volumes:
+      - ./scripts/gateway.nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - application
+    ports:
+      - "${ZENTRAPI_BIND_ADDRESS:-127.0.0.1}:${ZENTRAPI_GATEWAY_PORT:-8080}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+    init: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres-data:
+  redis-data:
+  mailpit-data:
+  runtime-keys:
+
+networks:
+  application:
+    internal: false
+  data:
+    internal: true
